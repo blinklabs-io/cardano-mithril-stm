@@ -41,6 +41,9 @@ func vectors(t *testing.T) []vector {
 	if err := json.Unmarshal(b, &corpus); err != nil {
 		t.Fatal(err)
 	}
+	if len(corpus) == 0 {
+		t.Fatal("testdata/compatibility.json contains no reference vectors")
+	}
 	return corpus
 }
 
