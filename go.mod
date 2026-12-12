@@ -1,4 +1,4 @@
-module github.com/blinklabs-io/cardano-mithril
+module github.com/blinklabs-io/cardano-mithril-stm
 
 go 1.26.10
 
