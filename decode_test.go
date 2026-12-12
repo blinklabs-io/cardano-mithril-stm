@@ -43,6 +43,7 @@ func vectors(t *testing.T) []vector {
 	}
 	return corpus
 }
+
 func unhex(t *testing.T, s string) []byte {
 	t.Helper()
 	b, err := hex.DecodeString(s)
@@ -51,6 +52,7 @@ func unhex(t *testing.T, s string) []byte {
 	}
 	return b
 }
+
 func TestWireCompatibility(t *testing.T) {
 	for _, v := range vectors(t) {
 		t.Run(v.Name, func(t *testing.T) {
@@ -76,6 +78,7 @@ func TestWireCompatibility(t *testing.T) {
 		})
 	}
 }
+
 func TestAggregateKeyLeafCountBoundary(t *testing.T) {
 	for _, leaves := range []uint64{1<<63 - 1, 1 << 63, 1<<63 + 1} {
 		key := map[string]any{
@@ -105,10 +108,14 @@ func TestAggregateKeyLeafCountBoundary(t *testing.T) {
 
 func TestDecodePolicy(t *testing.T) {
 	c := vectors(t)[0]
-	for _, b := range [][]byte{nil, {2, 0xa0}, append(unhex(t, c.KeyV1), 0), bytes.Repeat([]byte{' '}, MaxEncodedBytes+1),
+	for _, b := range [][]byte{
+		nil,
+		{2, 0xa0},
+		append(unhex(t, c.KeyV1), 0), bytes.Repeat([]byte{' '}, MaxEncodedBytes+1),
 		bytes.Replace(c.Key, []byte(`"total_stake":`), []byte(`"total_stake":4,"total_stake":`), 1),
 		bytes.Replace(c.Key, []byte(`"total_stake":`), []byte(`"Total_Stake":`), 1),
-		bytes.Replace(c.Key, []byte(`"nr_leaves": 4`), []byte(`"nr_leaves": 4.0`), 1)} {
+		bytes.Replace(c.Key, []byte(`"nr_leaves": 4`), []byte(`"nr_leaves": 4.0`), 1),
+	} {
 		if _, err := DecodeAggregateVerificationKey(b); !errors.Is(err, ErrEncoding) {
 			t.Fatalf("bad key returned %v", err)
 		}
