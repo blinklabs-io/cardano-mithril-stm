@@ -26,7 +26,7 @@ const (
 )
 
 // ErrBudget identifies a refusal by the caller's work hook.
-var ErrBudget = errors.New("Mithril work budget exhausted")
+var ErrBudget = errors.New("verification work budget exhausted")
 
 // Verifier calls Charge before the corresponding work. Returning an error stops
 // the operation. The zero value has the same behavior as the package functions.

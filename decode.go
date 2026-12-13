@@ -79,6 +79,9 @@ func (ver Verifier) DecodeConcatenationProof(data []byte) (*ConcatenationProof, 
 	p := ConcatenationProof{}
 	nodes := r.object(path, "indices", "values", "hasher")
 	p.indices = r.indices(nodes["indices"], maxSigners)
+	if p.indices == nil {
+		return nil, r.err
+	}
 	if nodes["hasher"] != nil {
 		r.fail("unexpected hasher")
 	}
