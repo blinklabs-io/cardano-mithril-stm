@@ -4,15 +4,20 @@
 package mithril
 
 import (
+	"errors"
+	"slices"
+
 	"github.com/consensys/gnark-crypto/ecc"
 	curve "github.com/consensys/gnark-crypto/ecc/bls12-381"
 	"github.com/consensys/gnark-crypto/ecc/bls12-381/fr"
-	"slices"
 )
 
 func aggregate(entries []entry, weights [][16]byte) (signaturePoint, keyPoint, error) {
 	if len(entries) == 1 {
 		return entries[0].sigma, entries[0].key, nil
+	}
+	if len(weights) != len(entries) {
+		return signaturePoint{}, keyPoint{}, errors.New("signer and coefficient counts differ")
 	}
 	scalars := make([]fr.Element, len(entries))
 	keys := make([]curve.G2Affine, len(entries))

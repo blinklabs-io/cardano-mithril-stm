@@ -57,7 +57,11 @@ func Verify(message []byte, key *AggregateVerificationKey, params Parameters, pr
 	signed := make([]byte, 0, len(message)+32)
 	signed = append(signed, message...)
 	signed = append(signed, key.root[:]...)
-	sig, vk, err := aggregate(proof.entries, coefficients(proof.entries))
+	weights, err := coefficients(proof.entries)
+	if err != nil {
+		return fmt.Errorf("%w: signer coefficients: %v", ErrInvalidProof, err)
+	}
+	sig, vk, err := aggregate(proof.entries, weights)
 	if err != nil {
 		return fmt.Errorf("%w: aggregate: %v", ErrInvalidProof, err)
 	}
@@ -73,7 +77,10 @@ func Verify(message []byte, key *AggregateVerificationKey, params Parameters, pr
 		x := lotteryArgument(logPhi, e.stake, key.totalStake)
 		sigBytes := e.sigma.Bytes()
 		for _, i := range e.wins {
-			h, _ := blake2b.New512(nil)
+			h, err := blake2b.New512(nil)
+			if err != nil {
+				return fmt.Errorf("%w: lottery hash: %v", ErrInvalidProof, err)
+			}
 			h.Write([]byte("map"))
 			h.Write(signed)
 			h.Write(binary.LittleEndian.AppendUint64(nil, i))
@@ -86,24 +93,32 @@ func Verify(message []byte, key *AggregateVerificationKey, params Parameters, pr
 	return nil
 }
 
-func coefficients(entries []entry) [][16]byte {
+func coefficients(entries []entry) ([][16]byte, error) {
 	if len(entries) == 1 {
-		return nil
+		return nil, nil
 	}
-	h, _ := blake2b.New(16, nil)
+	h, err := blake2b.New(16, nil)
+	if err != nil {
+		return nil, err
+	}
 	for i := range entries {
 		b := entries[i].sigma.Bytes()
 		h.Write(b[:])
 	}
 	// Each coefficient hashes the same ordered signatures followed by the signer's position in the proof.
-	prefix, _ := h.(encoding.BinaryMarshaler).MarshalBinary()
+	prefix, err := h.(encoding.BinaryMarshaler).MarshalBinary()
+	if err != nil {
+		return nil, err
+	}
 	result := make([][16]byte, len(entries))
 	for i := range entries {
-		_ = h.(encoding.BinaryUnmarshaler).UnmarshalBinary(prefix)
+		if err := h.(encoding.BinaryUnmarshaler).UnmarshalBinary(prefix); err != nil {
+			return nil, err
+		}
 		h.Write(binary.BigEndian.AppendUint64(nil, uint64(i)))
 		copy(result[i][:], h.Sum(nil))
 	}
-	return result
+	return result, nil
 }
 
 type branchNode struct {
@@ -128,7 +143,7 @@ func membership(key *AggregateVerificationKey, proof *ConcatenationProof) bool {
 	}
 	total := first + key.leaves
 	siblings := proof.siblings
-	for nodes[0].index != 0 {
+	for len(nodes) > 0 && nodes[0].index != 0 {
 		parents := nodes[:0]
 		for i := 0; i < len(nodes); i++ {
 			n := nodes[i]
