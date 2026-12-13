@@ -16,16 +16,19 @@ import (
 )
 
 // MaxEncodedBytes applies to each key and proof after transport hex decoding.
-const MaxEncodedBytes = 1 << 20
-const maxDepth = 16
-const maxSigners = 4096
-const maxIndices = 65536
+const (
+	MaxEncodedBytes = 1 << 20
+	maxDepth        = 16
+	maxSigners      = 4096
+	maxIndices      = 65536
+)
 
 // ErrEncoding identifies inputs outside the supported STM wire profile.
 var ErrEncoding = errors.New("invalid Mithril encoding")
 
 var cborMode = func() cbor.DecMode {
-	m, err := (cbor.DecOptions{DupMapKey: cbor.DupMapKeyEnforcedAPF, MaxNestedLevels: maxDepth,
+	m, err := (cbor.DecOptions{
+		DupMapKey: cbor.DupMapKeyEnforcedAPF, MaxNestedLevels: maxDepth,
 		MaxArrayElements: MaxEncodedBytes, MaxMapPairs: 16, IndefLength: cbor.IndefLengthAllowed,
 		TagsMd: cbor.TagsForbidden, DefaultMapType: reflect.TypeFor[map[string]any](),
 		DefaultByteStringType: reflect.TypeFor[[]byte](),
@@ -134,6 +137,7 @@ func (r *reader) fail(msg string) {
 		r.err = fmt.Errorf("%w: %s", ErrEncoding, msg)
 	}
 }
+
 func (r *reader) object(v any, keys ...string) map[string]any {
 	m, ok := v.(map[string]any)
 	if !ok || len(m) != len(keys) {
@@ -148,6 +152,7 @@ func (r *reader) object(v any, keys ...string) map[string]any {
 	}
 	return m
 }
+
 func (r *reader) number(v any) uint64 {
 	n, ok := v.(uint64)
 	if !ok {
@@ -155,6 +160,7 @@ func (r *reader) number(v any) uint64 {
 	}
 	return n
 }
+
 func (r *reader) list(v any, min, max int) []any {
 	a, ok := v.([]any)
 	if !ok || len(a) < min || len(a) > max {
@@ -163,6 +169,7 @@ func (r *reader) list(v any, min, max int) []any {
 	}
 	return a
 }
+
 func (r *reader) bytes(v any, min, max int) []byte {
 	if b, ok := v.([]byte); ok {
 		if len(b) < min || len(b) > max {
@@ -183,6 +190,7 @@ func (r *reader) bytes(v any, min, max int) []byte {
 	}
 	return b
 }
+
 func (r *reader) nested(v any) any {
 	b := r.bytes(v, 2, MaxEncodedBytes)
 	if r.err != nil {
@@ -194,6 +202,7 @@ func (r *reader) nested(v any) any {
 	}
 	return x
 }
+
 func (r *reader) indices(v any, max int) []uint64 {
 	a := r.list(v, 1, max)
 	ns := make([]uint64, len(a))
