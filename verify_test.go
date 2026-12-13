@@ -29,7 +29,10 @@ func TestRustVerification(t *testing.T) {
 				if v.Aggregation == nil {
 					continue
 				}
-				weights := coefficients(proof.entries)
+				weights, err := coefficients(proof.entries)
+				if err != nil {
+					t.Fatal(err)
+				}
 				raw := []string{}
 				for _, w := range weights {
 					raw = append(raw, hex.EncodeToString(w[:]))

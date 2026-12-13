@@ -5,11 +5,14 @@ package mithril
 
 import (
 	"errors"
+
 	curve "github.com/consensys/gnark-crypto/ecc/bls12-381"
 )
 
-type signaturePoint struct{ curve.G1Affine }
-type keyPoint struct{ curve.G2Affine }
+type (
+	signaturePoint struct{ curve.G1Affine }
+	keyPoint       struct{ curve.G2Affine }
+)
 
 func (p *signaturePoint) decode(b []byte) error {
 	if _, err := p.SetBytes(b); err != nil {
@@ -20,6 +23,7 @@ func (p *signaturePoint) decode(b []byte) error {
 	}
 	return nil
 }
+
 func (p *keyPoint) decode(b []byte) error {
 	if _, err := p.SetBytes(b); err != nil {
 		return err

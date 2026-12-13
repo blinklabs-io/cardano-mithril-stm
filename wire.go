@@ -16,16 +16,19 @@ import (
 )
 
 // MaxEncodedBytes applies to each key and proof after transport hex decoding.
-const MaxEncodedBytes = 1 << 20
-const maxDepth = 16
-const maxSigners = 4096
-const maxIndices = 65536
+const (
+	MaxEncodedBytes = 1 << 20
+	maxDepth        = 16
+	maxSigners      = 4096
+	maxIndices      = 65536
+)
 
 // ErrEncoding identifies inputs outside the supported STM wire profile.
 var ErrEncoding = errors.New("invalid Mithril encoding")
 
 var cborMode = func() cbor.DecMode {
-	m, err := (cbor.DecOptions{DupMapKey: cbor.DupMapKeyEnforcedAPF, MaxNestedLevels: maxDepth,
+	m, err := (cbor.DecOptions{
+		DupMapKey: cbor.DupMapKeyEnforcedAPF, MaxNestedLevels: maxDepth,
 		MaxArrayElements: MaxEncodedBytes, MaxMapPairs: 16, IndefLength: cbor.IndefLengthAllowed,
 		TagsMd: cbor.TagsForbidden, DefaultMapType: reflect.TypeFor[map[string]any](),
 		DefaultByteStringType: reflect.TypeFor[[]byte](),
@@ -140,6 +143,7 @@ func (r *reader) fail(msg string) {
 		r.err = fmt.Errorf("%w: %s", ErrEncoding, msg)
 	}
 }
+
 func (r *reader) object(v any, keys ...string) map[string]any {
 	if r.err != nil {
 		return nil
@@ -157,6 +161,7 @@ func (r *reader) object(v any, keys ...string) map[string]any {
 	}
 	return m
 }
+
 func (r *reader) number(v any) uint64 {
 	if r.err != nil {
 		return 0
@@ -167,6 +172,7 @@ func (r *reader) number(v any) uint64 {
 	}
 	return n
 }
+
 func (r *reader) list(v any, min, max int) []any {
 	if r.err != nil {
 		return nil
@@ -178,6 +184,7 @@ func (r *reader) list(v any, min, max int) []any {
 	}
 	return a
 }
+
 func (r *reader) bytes(v any, min, max int) []byte {
 	if r.err != nil {
 		return nil
@@ -206,6 +213,7 @@ func (r *reader) bytes(v any, min, max int) []byte {
 	}
 	return b
 }
+
 func (r *reader) nested(v any) any {
 	if r.err != nil {
 		return nil
@@ -224,6 +232,7 @@ func (r *reader) nested(v any) any {
 	}
 	return x
 }
+
 func (r *reader) indices(v any, max int) []uint64 {
 	a := r.list(v, 1, max)
 	if r.err != nil {
