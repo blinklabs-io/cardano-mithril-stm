@@ -45,7 +45,7 @@ func workTrace(t *testing.T, v vector, binary bool) ([]charge, error) {
 func traceDigest(trace []charge) string {
 	h := sha256.New()
 	for _, c := range trace {
-		fmt.Fprintf(h, "%s %d\n", c.work, c.units)
+		_, _ = fmt.Fprintf(h, "%s %d\n", c.work, c.units)
 	}
 	return fmt.Sprintf("%x", h.Sum(nil))
 }
@@ -151,6 +151,7 @@ func TestExactBudget(t *testing.T) {
 		}
 	}
 }
+
 func TestMalformedInputWork(t *testing.T) {
 	var got []charge
 	ver := Verifier{Charge: func(w Work, u uint64) error { got = append(got, charge{w, u}); return nil }}
