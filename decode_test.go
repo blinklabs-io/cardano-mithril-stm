@@ -96,29 +96,68 @@ func TestOptionalSnarkSignature(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, data := range [][]byte{extended.Proof, unhex(t, extended.ProofV1)} {
-		got, err := DecodeConcatenationProof(data)
-		if err != nil || !reflect.DeepEqual(got, want) {
-			t.Fatalf("SNARK metadata changed the decoded concatenation proof: %v", err)
-		}
+	for format, data := range map[string][]byte{"JSON": extended.Proof, "CBOR": unhex(t, extended.ProofV1)} {
+		t.Run(format, func(t *testing.T) {
+			signer, encode := mutableFirstSignature(t, data)
+			// Check the rebuilt proof before using it for rejection tests.
+			for _, raw := range [][]byte{data, encode()} {
+				got, err := DecodeConcatenationProof(raw)
+				if err != nil || !reflect.DeepEqual(got, want) {
+					t.Fatalf("SNARK metadata changed the decoded concatenation proof: %v", err)
+				}
+			}
+			checkMalformedMetadata(t, signer, encode)
+		})
 	}
+}
 
-	var proof map[string]any
-	if err := json.Unmarshal(extended.Proof, &proof); err != nil {
+// Return the first signature and a function that re-encodes the proof after edits.
+func mutableFirstSignature(t *testing.T, data []byte) (map[string]any, func() []byte) {
+	t.Helper()
+	doc, binary, err := (Verifier{}).decodeDocument(data)
+	if err != nil {
 		t.Fatal(err)
 	}
-	signer := proof["signatures"].([]any)[0].([]any)[0].(map[string]any)
+	proof := doc.(map[string]any)
+	if !binary {
+		signer := proof["signatures"].([]any)[0].([]any)[0].(map[string]any)
+		return signer, func() []byte {
+			b, err := json.Marshal(proof)
+			if err != nil {
+				t.Fatal(err)
+			}
+			return b
+		}
+	}
+	versioned := func(v any) []byte {
+		b, err := cbor.Marshal(v)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return append([]byte{cborVersion}, b...)
+	}
+	r := reader{}
+	inner := r.nested(proof["proof_bytes"]).(map[string]any)
+	entries := inner["signature_bytes"].([]any)
+	entry := r.nested(entries[0]).(map[string]any)
+	signer := r.nested(entry["signature_bytes"]).(map[string]any)
+	return signer, func() []byte {
+		entry["signature_bytes"] = versioned(signer)
+		entries[0] = versioned(entry)
+		proof["proof_bytes"] = versioned(inner)
+		return versioned(proof)
+	}
+}
+
+func checkMalformedMetadata(t *testing.T, signer map[string]any, encode func() []byte) {
+	t.Helper()
 	meta := signer["snark_signature"].(map[string]any)
 	schnorr := meta["schnorr_signature"].(map[string]any)
 	check := func(fields map[string]any, name string, value any) {
 		t.Helper()
 		prev, present := fields[name]
 		fields[name] = value
-		data, err := json.Marshal(proof)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if _, err := DecodeConcatenationProof(data); !errors.Is(err, ErrEncoding) {
+		if _, err := DecodeConcatenationProof(encode()); !errors.Is(err, ErrEncoding) {
 			t.Errorf("invalid %s returned %v", name, err)
 		}
 		if present {
