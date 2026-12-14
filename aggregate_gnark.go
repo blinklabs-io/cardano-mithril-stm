@@ -1,3 +1,5 @@
+//go:build !cgo || !mithril_blst
+
 // Copyright 2026 Blink Labs Software
 // SPDX-License-Identifier: Apache-2.0
 
