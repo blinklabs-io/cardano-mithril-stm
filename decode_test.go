@@ -88,6 +88,9 @@ func TestProofWireFields(t *testing.T) {
 	if err := json.Unmarshal(v.Proof, &proof); err != nil {
 		t.Fatal(err)
 	}
+	if proof == nil {
+		t.Fatal("expected a JSON proof object")
+	}
 	proof["extra"] = json.RawMessage("null")
 	data, err := json.Marshal(proof)
 	if err != nil {
