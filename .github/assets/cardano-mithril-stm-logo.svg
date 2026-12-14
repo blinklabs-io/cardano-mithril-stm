@@ -1,6 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="100 -25 4400 1300">
   <title>cardano-mithril-stm</title>
   <desc>The Go Gopher holds the Mithril shield beside the project name.</desc>
+  <!-- Mascot adapted from Renee French's Go Gopher (https://go.dev/blog/gopher).
+       The original artwork is licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). -->
   <defs>
     <linearGradient id="fur" gradientUnits="userSpaceOnUse" x1="0" y1="280" x2="0" y2="660">
       <stop stop-color="#9cd8d6"/>
