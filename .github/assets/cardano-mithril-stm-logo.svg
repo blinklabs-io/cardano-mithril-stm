@@ -1,0 +1,91 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="100 -25 4400 1300">
+  <title>cardano-mithril-stm</title>
+  <desc>The Go Gopher holds the Mithril shield beside the project name.</desc>
+  <!-- Mascot adapted from Renee French's Go Gopher (https://go.dev/blog/gopher).
+       The original artwork is licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). -->
+  <defs>
+    <linearGradient id="fur" gradientUnits="userSpaceOnUse" x1="0" y1="280" x2="0" y2="660">
+      <stop stop-color="#9cd8d6"/>
+      <stop offset="0.485" stop-color="#8ccccd"/>
+      <stop offset="1" stop-color="#7bbfc2"/>
+    </linearGradient>
+    <g id="ear">
+      <path fill="#9cd8d6" stroke="#54939f" stroke-width="17"
+            d="M330 251 C256 206 244 147 306 101 C363 58 427 87 461 152 Z"/>
+      <ellipse fill="#41747d" cx="363" cy="183" rx="40" ry="35"/>
+    </g>
+    <g id="eye">
+      <ellipse fill="#54939f" cx="423" cy="309" rx="116" ry="117"/>
+      <circle fill="#fff" cx="433" cy="294" r="118"/>
+      <circle fill="#3c5761" cx="434" cy="278" r="64"/>
+      <circle fill="#fff" cx="414" cy="259" r="24"/>
+    </g>
+    <path id="foot" fill="#fdd699" stroke="#b1976c" stroke-width="12"
+          d="M371 1048 C327 1085 299 1193 352 1170 C379 1190 399 1148 444 1109 Z"/>
+    <path id="paw" d="M358 780 C239 813 220 635 342 654 C387 661 406 716 368 730
+                     C389 751 379 774 358 780 Z"/>
+  </defs>
+
+  <use xlink:href="#foot"/>
+  <use xlink:href="#foot" transform="translate(1250 0) scale(-1 1)"/>
+  <use xlink:href="#ear"/>
+  <use xlink:href="#ear" transform="translate(1250 0) scale(-1 1)"/>
+  <path fill="url(#fur)" stroke="#54939f" stroke-width="17"
+        d="M625 109 C420 109 249 276 249 495 Q249 607 310 687
+           C307 777 284 786 284 873 C284 1039 439 1159 625 1159
+           C811 1159 966 1039 966 873 C966 786 943 777 940 687
+           Q1001 607 1001 495 C1001 276 830 109 625 109 Z"/>
+
+  <g stroke-linejoin="round">
+    <path fill="#b5cee2" stroke="#54939f" stroke-width="9"
+          d="M625 495 Q515 503 344 564 Q333 567 332 581
+             C300 822 420 1007 616 1104 Q625 1108 634 1104
+             C830 1007 950 822 918 581 Q917 567 906 564 Q735 503 625 495 Z"/>
+    <path fill="#fff" stroke="#59798e" stroke-width="5"
+          d="M625 524 Q523 535 358 589 C331 808 443 979 625 1077
+             C807 979 919 808 892 589 Q727 535 625 524 Z"/>
+  </g>
+  <g fill="#0a2057">
+    <path d="M402 629 Q481 582 625 567 Q769 582 848 629 Q848 685 828 753
+             L790 694 Q667 656 625 589 Q583 656 460 694 L422 753 Q402 685 402 629 Z"/>
+    <path d="M435 790 Q577 752 625 659 Q673 752 815 790 Q791 851 752 901
+             L732 844 Q655 802 625 754 Q595 802 518 844 L498 901 Q459 851 435 790 Z"/>
+    <path d="M625 824 Q589 891 528 933 Q569 982 625 1027 Q681 982 722 933 Q661 891 625 824 Z"/>
+  </g>
+
+  <g fill="#fdd699" stroke="#b1976c" stroke-width="10">
+    <use xlink:href="#paw"/>
+    <use xlink:href="#paw" transform="translate(1250 0) scale(-1 1)"/>
+  </g>
+  <use xlink:href="#eye"/>
+  <use xlink:href="#eye" transform="translate(1250 0) scale(-1 1)"/>
+  <g fill="#fff" stroke="#54939f" stroke-width="12">
+    <path d="M565 426 C565 476 565 504 596 504 Q625 504 625 476 V426 Z"/>
+    <path d="M685 426 C685 476 685 504 654 504 Q625 504 625 476 V426 Z"/>
+  </g>
+  <path fill="#fdd699" stroke="#b1976c" stroke-width="10"
+        d="M625 342 C552 330 515 368 520 408 C528 463 583 432 625 433
+           C667 432 722 463 730 408 C735 368 698 330 625 342 Z"/>
+  <ellipse cx="625" cy="343" rx="47" ry="40"/>
+
+  <g id="wordmark" transform="translate(1120 550) scale(2.88 3.1)" fill="none" stroke="#54939f" stroke-width="16">
+    <path d="M56 8 H20 Q8 8 8 20 V40 Q8 52 20 52 H56"/>
+    <path id="a" transform="translate(63)" d="M54 60 V8 H20 Q8 8 8 20 V40 Q8 52 20 52 H54"/>
+    <path id="r" transform="translate(132)" d="M8 60 V20 Q8 8 20 8 H45"/>
+    <path transform="translate(184)" d="M54 -24 V40 Q54 52 42 52 H20 Q8 52 8 40 V20 Q8 8 20 8 H54"/>
+    <use xlink:href="#a" x="190"/>
+    <path transform="translate(322)" d="M8 60 V8 H42 Q54 8 54 20 V60"/>
+    <rect x="399" y="8" width="46" height="44" rx="12"/>
+    <path d="M464 30 H502"/>
+    <path id="m" transform="translate(513)" d="M8 60 V8 H76 Q88 8 88 20 V60 M48 8 V60"/>
+    <path id="i" transform="translate(616)" d="M8 -24 V-8 M8 0 V60"/>
+    <path id="t" transform="translate(639)" d="M8 -18 V40 Q8 52 20 52 H45 M8 8 H45"/>
+    <path transform="translate(691)" d="M8 -24 V60 M8 8 H42 Q54 8 54 20 V60"/>
+    <use xlink:href="#r" x="628"/>
+    <use xlink:href="#i" x="196"/>
+    <path d="M843 -24 V60 M862 30 H900"/>
+    <path transform="translate(911)" d="M58 8 H19 C4 8 4 30 19 30 H41 C56 30 56 52 41 52 H2"/>
+    <use xlink:href="#t" x="339"/>
+    <use xlink:href="#m" x="517"/>
+  </g>
+</svg>
