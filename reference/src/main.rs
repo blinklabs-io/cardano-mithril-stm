@@ -117,6 +117,33 @@ fn committee(name: &str, seed: u8, stakes: &[u64], params: Parameters) -> Vec<Va
             &serde_json::from_value(changed).unwrap(),
             false,
         );
+        // Keep the authenticated BLS points and membership path intact so the
+        // rejection comes from a distinct losing draw of the final signer.
+        let used: std::collections::BTreeSet<u64> = original["signatures"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .flat_map(|s| {
+                s[0]["indexes"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .map(|v| v.as_u64().unwrap())
+            })
+            .collect();
+        let mut changed = original.clone();
+        let last = changed["signatures"][1][0]["indexes"]
+            .as_array_mut()
+            .unwrap()
+            .last_mut()
+            .unwrap();
+        *last = json!((0..params.m).find(|i| !used.contains(i)).unwrap());
+        record(
+            "losing-draw",
+            &message,
+            &serde_json::from_value(changed).unwrap(),
+            false,
+        );
         let mut changed = original;
         let node = &mut changed["batch_proof"]["values"][0][0];
         *node = json!(node.as_u64().unwrap() ^ 1);
