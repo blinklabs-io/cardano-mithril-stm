@@ -4,9 +4,11 @@ Run `make generate` from the repository root on Apple Silicon to regenerate `tes
 
 When upgrading `mithril-stm`, update the pin in `reference/Cargo.toml` and refresh `reference/Cargo.lock`. Run `make generate` and review both diffs. CI repeats the command and checks that both files are up to date.
 
-The generator reads the proof type and sizes from Rust and inspects the JSON and versioned CBOR emitted by the crate. Each case must produce the same Go constants and field readers. If an object gains or loses a field, generation stops so we can decide how to handle it in `decode.go`. The Go decoder still checks values and enforces limits.
+The generator runs the published `mithril-stm` 0.14.4 crate twice. The first build uses only `num-integer-backend`. The second adds `snark` and repeats the single-signer case with the same stake, message and BLS key. The resulting concatenation proof includes `snark_signature`. Rust normally uses fresh randomness for Schnorr signatures. To keep the fixture reproducible the generator signs the same commitment and message with a seeded RNG and verifies the signature in Rust before aggregation.
 
-The published `mithril-stm` 0.13.0 crate signs and verifies each case with its num-integer lottery backend. Each record contains the exact message bytes, parameters, a serde JSON key and proof, and the hex representation of the same objects' versioned CBOR bytes.
+The generator compares the serde JSON and version 1 CBOR representations and derives Go constants and field readers from both builds. Only `snark_signature` is optional. Unexpected field counts stop generation so we can decide how to handle changes in `decode.go`. The Go decoder still checks values and enforces limits.
+
+Each record contains the exact message bytes, parameters, a serde JSON key and proof, and the hex representation of the same objects' versioned CBOR bytes.
 
 `valid` records whether the Rust verifier accepted the proof. For accepted proofs, `aggregation` contains `coefficients`, `key`, and `signature`. A single-signer proof has an empty `coefficients` array because it skips weighting. For rejected proofs, `aggregation` is `null`.
 

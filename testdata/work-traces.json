@@ -9,6 +9,8 @@
   "losing-draw/cbor=true": "8ee8d0d2b493ddcbe1c334ea64036d8b41801418a2104fd42b197c5d9a37d06a",
   "repeated-index/cbor=false": "160dd185cef29c1c7db9b427953e18f1e517b63188dafde41482cde665b965fa",
   "repeated-index/cbor=true": "64497139b2e7de1fd7766bfe7c017fe09292428757c5b1ea4dd286f6310fcfbc",
+  "single-signer-with-snark/cbor=false": "22fdb5f6fddc5ae999564f2e08b479ebca153a3db01f8e4dc0db147c94c3d849",
+  "single-signer-with-snark/cbor=true": "997fa61352dd991edc89485fe523385ca2a56ca8f707d7f447e42c1d93d28a89",
   "single-signer/cbor=false": "096687bc98c9e82838b6413d24258c527844194cdf40faf3a5d3c888d9fceada",
   "single-signer/cbor=true": "1cfaaf203abf093e7c1fb228122b30daa9b44fc4260dc88ed1fe03a1c79329aa",
   "uneven-tree/cbor=false": "f18daf1ab75c4f828675d8f9b9434da607b75f30d5b7b68b18f94caf1aecd84e",

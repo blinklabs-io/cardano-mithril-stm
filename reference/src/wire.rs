@@ -26,6 +26,16 @@ fn go_field(key: &str) -> String {
 }
 
 fn object(out: &mut String, name: &str, sample: &Value, count: usize) {
+    write_object(out, name, sample, count, None);
+}
+
+fn write_object(
+    out: &mut String,
+    name: &str,
+    sample: &Value,
+    count: usize,
+    optional: Option<&str>,
+) {
     let mut keys: Vec<_> = sample.as_object().expect(name).keys().collect();
     keys.sort_unstable();
     // A new field needs a decision about how to validate it before Go accepts it.
@@ -38,6 +48,14 @@ fn object(out: &mut String, name: &str, sample: &Value, count: usize) {
         names.push(format!("{key:?}"));
         values.push(format!("m[{key:?}]"));
     }
+    let reader = if let Some(key) = optional {
+        fields.push(go_field(key));
+        names.insert(0, format!("{key:?}"));
+        values.push(format!("m[{key:?}]"));
+        "objectWithOptional"
+    } else {
+        "object"
+    };
     writeln!(
         out,
         "
@@ -46,7 +64,7 @@ type wire{name} struct {{
 }}
 
 func (r *reader) read{name}(v any) wire{name} {{
-    m := r.object(v, {names})
+    m := r.{reader}(v, {names})
     return wire{name}{{{values}}}
 }}",
         fields = fields.join(", "),
@@ -56,7 +74,29 @@ func (r *reader) read{name}(v any) wire{name} {{
     .unwrap();
 }
 
-pub fn generate(case: &Value) -> String {
+pub fn generate(cases: &[Value], extended: &Value) -> String {
+    // Only this reviewed extension may differ between feature configurations.
+    let (mut out, metadata) = definitions(extended);
+    let snark = metadata.expect("expected snark_signature in the snark build");
+    for case in cases {
+        let (source, metadata) = definitions(case);
+        assert!(
+            metadata.is_none(),
+            "unexpected snark_signature without snark"
+        );
+        assert_eq!(source, out, "inconsistent wire format for {}", case["name"]);
+    }
+    let schnorr = &snark["schnorr_signature"];
+    let size = schnorr["commitment_point"].as_array().unwrap().len();
+    assert_eq!(schnorr["response"].as_array().unwrap().len(), size);
+    assert_eq!(schnorr["challenge"].as_array().unwrap().len(), size);
+    writeln!(out, "\nconst schnorrComponentSize = {size}").unwrap();
+    object(&mut out, "SnarkSignature", &snark, 3);
+    object(&mut out, "SchnorrSignature", schnorr, 3);
+    out
+}
+
+fn definitions(case: &Value) -> (String, Option<Value>) {
     let key = &case["key"];
     let proof = &case["proof"];
     let bytes = hex::decode(case["proof_v1"].as_str().unwrap()).unwrap();
@@ -70,7 +110,7 @@ pub fn generate(case: &Value) -> String {
     assert_eq!(envelope["signature_type"], proof_type);
     let inner = nested(&envelope["proof_bytes"]);
     let signer = nested(&inner["signature_bytes"][0]);
-    let signature = nested(&signer["signature_bytes"]);
+    let mut signature = nested(&signer["signature_bytes"]);
     let party = nested(&signer["registration_entry_bytes"]);
 
     // The key, Merkle path and individual signature have the same fields in
@@ -117,6 +157,8 @@ const (
     object(&mut out, "BatchProof", &proof["batch_proof"], 3);
     object(&mut out, "SignerEnvelope", &signer, 2);
     object(&mut out, "Registration", &party, 2);
-    object(&mut out, "Signature", &signature, 3);
-    out
+    let optional = "snark_signature";
+    let metadata = signature.as_object_mut().unwrap().remove(optional);
+    write_object(&mut out, "Signature", &signature, 3, Some(optional));
+    (out, metadata)
 }

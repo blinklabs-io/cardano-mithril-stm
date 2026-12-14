@@ -4,8 +4,11 @@ version = "0.1.0"
 edition = "2021"
 publish = false
 
+[features]
+snark = ["mithril-stm/snark"]
+
 [dependencies]
-mithril-stm = { version = "=0.13.0", default-features = false, features = ["num-integer-backend"] }
+mithril-stm = { version = "=0.14.4", default-features = false, features = ["num-integer-backend"] }
 blst = { version = "=0.3.17", features = ["portable"] }
 blake2 = "=0.11.0"
 ciborium = "0.2"

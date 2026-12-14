@@ -82,6 +82,65 @@ func TestWireCompatibility(t *testing.T) {
 	}
 }
 
+func TestOptionalSnarkSignature(t *testing.T) {
+	var plain, extended vector
+	for _, v := range vectors(t) {
+		switch v.Name {
+		case "single-signer":
+			plain = v
+		case "single-signer-with-snark":
+			extended = v
+		}
+	}
+	want, err := DecodeConcatenationProof(plain.Proof)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, data := range [][]byte{extended.Proof, unhex(t, extended.ProofV1)} {
+		got, err := DecodeConcatenationProof(data)
+		if err != nil || !reflect.DeepEqual(got, want) {
+			t.Fatalf("SNARK metadata changed the decoded concatenation proof: %v", err)
+		}
+	}
+
+	var proof map[string]any
+	if err := json.Unmarshal(extended.Proof, &proof); err != nil {
+		t.Fatal(err)
+	}
+	signer := proof["signatures"].([]any)[0].([]any)[0].(map[string]any)
+	meta := signer["snark_signature"].(map[string]any)
+	schnorr := meta["schnorr_signature"].(map[string]any)
+	check := func(fields map[string]any, name string, value any) {
+		t.Helper()
+		prev, present := fields[name]
+		fields[name] = value
+		data, err := json.Marshal(proof)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := DecodeConcatenationProof(data); !errors.Is(err, ErrEncoding) {
+			t.Errorf("invalid %s returned %v", name, err)
+		}
+		if present {
+			fields[name] = prev
+		} else {
+			delete(fields, name)
+		}
+	}
+	check(signer, "extra", 1)
+	check(signer, "snark_signature", nil)
+	check(meta, "extra", 1)
+	check(meta, "snark_signer_index", nil)
+	check(meta, "indices", []any{nil})
+	check(meta, "schnorr_signature", map[string]any{})
+	check(schnorr, "extra", 1)
+	check(schnorr, "commitment_point", make([]int, schnorrComponentSize-1))
+	check(schnorr, "response", make([]int, schnorrComponentSize+1))
+	check(schnorr, "challenge", [schnorrComponentSize]int{256})
+	delete(signer, "snark_signature")
+	check(signer, "unknown_signature", meta)
+}
+
 func TestProofWireFields(t *testing.T) {
 	v := vectors(t)[0]
 	var proof map[string]json.RawMessage
