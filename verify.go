@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"math/big"
 	"math/bits"
 
 	"golang.org/x/crypto/blake2b"
@@ -26,6 +27,11 @@ var ErrInvalidProof = errors.New("invalid Mithril proof")
 // Verify checks a concatenation proof against the exact message bytes.
 // The caller supplies the trusted aggregate key and parameters.
 func Verify(message []byte, key *AggregateVerificationKey, params Parameters, proof *ConcatenationProof) error {
+	return Verifier{}.Verify(message, key, params, proof)
+}
+
+// Verify applies this verifier's work hook while checking a decoded proof.
+func (ver Verifier) Verify(message []byte, key *AggregateVerificationKey, params Parameters, proof *ConcatenationProof) error {
 	if key == nil || key.leaves == 0 || proof == nil || len(proof.entries) == 0 {
 		return fmt.Errorf("%w: missing key or proof", ErrInvalidProof)
 	}
@@ -38,6 +44,9 @@ func Verify(message []byte, key *AggregateVerificationKey, params Parameters, pr
 			return fmt.Errorf("%w: registration outside commitment", ErrInvalidProof)
 		}
 		for _, i := range e.wins {
+			if err := ver.charge(IndexVisit, 1); err != nil {
+				return err
+			}
 			if i >= params.M {
 				return fmt.Errorf("%w: lottery index out of range", ErrInvalidProof)
 			}
@@ -50,13 +59,19 @@ func Verify(message []byte, key *AggregateVerificationKey, params Parameters, pr
 	if uint64(len(seen)) < params.K {
 		return fmt.Errorf("%w: insufficient quorum", ErrInvalidProof)
 	}
-	if !membership(key, proof) {
-		return fmt.Errorf("%w: membership", ErrInvalidProof)
+	if err := ver.membership(key, proof); err != nil {
+		return err
+	}
+	if err := ver.charge(MessageBytes, uint64(len(message)+32)); err != nil {
+		return err
 	}
 	// Signers append the registry's Merkle root to bind the message to that stake distribution.
 	signed := make([]byte, 0, len(message)+32)
 	signed = append(signed, message...)
 	signed = append(signed, key.root[:]...)
+	if err := ver.charge(AggregateSigner, uint64(len(proof.entries))); err != nil {
+		return err
+	}
 	weights, err := coefficients(proof.entries)
 	if err != nil {
 		return fmt.Errorf("%w: signer coefficients: %v", ErrInvalidProof, err)
@@ -65,18 +80,39 @@ func Verify(message []byte, key *AggregateVerificationKey, params Parameters, pr
 	if err != nil {
 		return fmt.Errorf("%w: aggregate: %v", ErrInvalidProof, err)
 	}
+	if err := ver.charge(Pairing, 1); err != nil {
+		return err
+	}
 	if !checkPairing(sig, vk, signed) {
 		return fmt.Errorf("%w: aggregate signature", ErrInvalidProof)
 	}
-	alwaysWins := math.Abs(1-params.PhiF) < 0x1p-52
-	if alwaysWins {
-		return nil
+	if err := ver.charge(PrepareLottery, 1); err != nil {
+		return err
 	}
-	logPhi := logOneMinusPhi(params.PhiF)
+	alwaysWins := math.Abs(1-params.PhiF) < 0x1p-52
+	var logPhi *big.Rat
+	if !alwaysWins {
+		logPhi = logOneMinusPhi(params.PhiF)
+	}
 	for _, e := range proof.entries {
-		x := lotteryArgument(logPhi, e.stake, key.totalStake)
+		var x *big.Rat
+		if !alwaysWins {
+			x = lotteryArgument(logPhi, e.stake, key.totalStake)
+		}
 		sigBytes := e.sigma.Bytes()
 		for _, i := range e.wins {
+			if err := ver.charge(IndexVisit, 1); err != nil {
+				return err
+			}
+			if err := ver.charge(LotteryDraw, 1); err != nil {
+				return err
+			}
+			if alwaysWins {
+				continue
+			}
+			if err := ver.charge(MessageBytes, uint64(3+len(signed)+8+48)); err != nil {
+				return err
+			}
 			h, err := blake2b.New512(nil)
 			if err != nil {
 				return fmt.Errorf("%w: lottery hash: %v", ErrInvalidProof, err)
@@ -85,8 +121,8 @@ func Verify(message []byte, key *AggregateVerificationKey, params Parameters, pr
 			h.Write(signed)
 			h.Write(binary.LittleEndian.AppendUint64(nil, i))
 			h.Write(sigBytes[:])
-			if !wins(h.Sum(nil), x) {
-				return fmt.Errorf("%w: lottery", ErrInvalidProof)
+			if err := ver.checkDraw(h.Sum(nil), x); err != nil {
+				return err
 			}
 		}
 	}
@@ -126,14 +162,17 @@ type branchNode struct {
 	hash  [32]byte
 }
 
-func membership(key *AggregateVerificationKey, proof *ConcatenationProof) bool {
+func (ver Verifier) membership(key *AggregateVerificationKey, proof *ConcatenationProof) error {
 	first := uint64(1)<<bits.Len64(key.leaves-1) - 1
 	// Rust uses checked_add before the subtraction, including on 64-bit targets.
 	if key.leaves == 1<<63 {
-		return false
+		return fmt.Errorf("%w: membership", ErrInvalidProof)
 	}
 	nodes := make([]branchNode, len(proof.entries))
 	for i, e := range proof.entries {
+		if err := ver.charge(MembershipHash, 1); err != nil {
+			return err
+		}
 		// Each leaf commits to the signer's compressed G2 key and big-endian stake.
 		var leaf [104]byte
 		pk := e.key.Bytes()
@@ -150,7 +189,7 @@ func membership(key *AggregateVerificationKey, proof *ConcatenationProof) bool {
 			var left, right [32]byte
 			if n.index%2 == 0 {
 				if len(siblings) == 0 {
-					return false
+					return fmt.Errorf("%w: membership", ErrInvalidProof)
 				}
 				left, right = siblings[0], n.hash
 				siblings = siblings[1:]
@@ -161,15 +200,21 @@ func membership(key *AggregateVerificationKey, proof *ConcatenationProof) bool {
 					i++
 					right = nodes[i].hash
 				case n.index+1 >= total:
+					if err := ver.charge(MembershipHash, 1); err != nil {
+						return err
+					}
 					// Mithril represents a missing right sibling with the hash of a single zero byte.
 					right = blake2b.Sum256([]byte{0})
 				default:
 					if len(siblings) == 0 {
-						return false
+						return fmt.Errorf("%w: membership", ErrInvalidProof)
 					}
 					right = siblings[0]
 					siblings = siblings[1:]
 				}
+			}
+			if err := ver.charge(MembershipHash, 1); err != nil {
+				return err
 			}
 			var pair [64]byte
 			copy(pair[:32], left[:])
@@ -178,5 +223,8 @@ func membership(key *AggregateVerificationKey, proof *ConcatenationProof) bool {
 		}
 		nodes = parents
 	}
-	return len(nodes) == 1 && nodes[0].hash == key.root && len(siblings) == 0
+	if len(nodes) != 1 || nodes[0].hash != key.root || len(siblings) != 0 {
+		return fmt.Errorf("%w: membership", ErrInvalidProof)
+	}
+	return nil
 }

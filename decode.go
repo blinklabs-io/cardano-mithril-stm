@@ -27,11 +27,16 @@ type entry struct {
 
 // DecodeAggregateVerificationKey accepts serde JSON or version 1 CBOR.
 func DecodeAggregateVerificationKey(data []byte) (*AggregateVerificationKey, error) {
-	v, _, err := decodeDocument(data)
+	return Verifier{}.DecodeAggregateVerificationKey(data)
+}
+
+// DecodeAggregateVerificationKey applies this verifier's work hook while decoding.
+func (ver Verifier) DecodeAggregateVerificationKey(data []byte) (*AggregateVerificationKey, error) {
+	v, _, err := ver.decodeDocument(data)
 	if err != nil {
 		return nil, err
 	}
-	var r reader
+	r := reader{ver: ver}
 	m := r.object(v, "mt_commitment", "total_stake")
 	mt := r.object(m["mt_commitment"], "root", "nr_leaves", "hasher")
 	k := AggregateVerificationKey{leaves: r.number(mt["nr_leaves"]), totalStake: r.number(m["total_stake"])}
@@ -49,11 +54,16 @@ func DecodeAggregateVerificationKey(data []byte) (*AggregateVerificationKey, err
 // DecodeConcatenationProof accepts serde JSON or the version 1 CBOR aggregate
 // signature envelope. Only the concatenation proof type is supported.
 func DecodeConcatenationProof(data []byte) (*ConcatenationProof, error) {
-	v, binary, err := decodeDocument(data)
+	return Verifier{}.DecodeConcatenationProof(data)
+}
+
+// DecodeConcatenationProof applies this verifier's work hook while decoding.
+func (ver Verifier) DecodeConcatenationProof(data []byte) (*ConcatenationProof, error) {
+	v, binary, err := ver.decodeDocument(data)
 	if err != nil {
 		return nil, err
 	}
-	var r reader
+	r := reader{ver: ver}
 	var signers, path any
 	if binary {
 		wrap := r.object(v, "signature_type", "proof_bytes")
@@ -69,6 +79,9 @@ func DecodeConcatenationProof(data []byte) (*ConcatenationProof, error) {
 	p := ConcatenationProof{}
 	nodes := r.object(path, "indices", "values", "hasher")
 	p.indices = r.indices(nodes["indices"], maxSigners)
+	if p.indices == nil {
+		return nil, r.err
+	}
 	if nodes["hasher"] != nil {
 		r.fail("unexpected hasher")
 	}
@@ -115,8 +128,14 @@ func DecodeConcatenationProof(data []byte) (*ConcatenationProof, error) {
 		if e.index != p.indices[i] || (i > 0 && e.index <= p.indices[i-1]) {
 			return nil, fmt.Errorf("%w: inconsistent membership indices", ErrEncoding)
 		}
+		if err := ver.charge(DecodePoint, 1); err != nil {
+			return nil, err
+		}
 		if err := e.sigma.decode(sigBytes); err != nil {
 			return nil, fmt.Errorf("%w: signer %d signature: %v", ErrEncoding, i, err)
+		}
+		if err := ver.charge(DecodePoint, 1); err != nil {
+			return nil, err
 		}
 		if err := e.key.decode(keyBytes); err != nil {
 			return nil, fmt.Errorf("%w: signer %d key: %v", ErrEncoding, i, err)

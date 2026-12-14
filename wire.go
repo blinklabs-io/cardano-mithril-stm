@@ -98,9 +98,12 @@ func readJSON(d *json.Decoder, depth int) (any, error) {
 	return nil, errors.New("unexpected JSON value")
 }
 
-func decodeDocument(data []byte) (any, bool, error) {
+func (ver Verifier) decodeDocument(data []byte) (any, bool, error) {
 	if len(data) == 0 || len(data) > MaxEncodedBytes {
 		return nil, false, fmt.Errorf("%w: input length %d", ErrEncoding, len(data))
+	}
+	if err := ver.charge(InputBytes, uint64(len(data))); err != nil {
+		return nil, false, err
 	}
 	if data[0] == 1 {
 		v, err := readCBOR(data)
@@ -129,8 +132,11 @@ func readCBOR(data []byte) (any, error) {
 	return v, nil
 }
 
-// reader records the first field error. Decoders never publish a partial value.
-type reader struct{ err error }
+// reader stops converting fields after the first decoding error or budget refusal.
+type reader struct {
+	err error
+	ver Verifier
+}
 
 func (r *reader) fail(msg string) {
 	if r.err == nil {
@@ -139,6 +145,9 @@ func (r *reader) fail(msg string) {
 }
 
 func (r *reader) object(v any, keys ...string) map[string]any {
+	if r.err != nil {
+		return nil
+	}
 	m, ok := v.(map[string]any)
 	if !ok || len(m) != len(keys) {
 		r.fail("unexpected object fields")
@@ -154,6 +163,9 @@ func (r *reader) object(v any, keys ...string) map[string]any {
 }
 
 func (r *reader) number(v any) uint64 {
+	if r.err != nil {
+		return 0
+	}
 	n, ok := v.(uint64)
 	if !ok {
 		r.fail("expected unsigned integer")
@@ -162,6 +174,9 @@ func (r *reader) number(v any) uint64 {
 }
 
 func (r *reader) list(v any, min, max int) []any {
+	if r.err != nil {
+		return nil
+	}
 	a, ok := v.([]any)
 	if !ok || len(a) < min || len(a) > max {
 		r.fail("invalid array length")
@@ -171,6 +186,9 @@ func (r *reader) list(v any, min, max int) []any {
 }
 
 func (r *reader) bytes(v any, min, max int) []byte {
+	if r.err != nil {
+		return nil
+	}
 	if b, ok := v.([]byte); ok {
 		if len(b) < min || len(b) > max {
 			r.fail("invalid byte length")
@@ -179,11 +197,16 @@ func (r *reader) bytes(v any, min, max int) []byte {
 		return b
 	}
 	a := r.list(v, min, max)
+	if r.err != nil {
+		return nil
+	}
 	b := make([]byte, len(a))
 	for i, v := range a {
 		n := r.number(v)
 		if n > 255 {
 			r.fail("byte out of range")
+		}
+		if r.err != nil {
 			return nil
 		}
 		b[i] = byte(n)
@@ -192,8 +215,15 @@ func (r *reader) bytes(v any, min, max int) []byte {
 }
 
 func (r *reader) nested(v any) any {
+	if r.err != nil {
+		return nil
+	}
 	b := r.bytes(v, 2, MaxEncodedBytes)
 	if r.err != nil {
+		return nil
+	}
+	if err := r.ver.charge(NestedCBORBytes, uint64(len(b))); err != nil {
+		r.err = err
 		return nil
 	}
 	x, err := readCBOR(b)
@@ -205,9 +235,15 @@ func (r *reader) nested(v any) any {
 
 func (r *reader) indices(v any, max int) []uint64 {
 	a := r.list(v, 1, max)
+	if r.err != nil {
+		return nil
+	}
 	ns := make([]uint64, len(a))
 	for i, n := range a {
 		ns[i] = r.number(n)
+		if r.err != nil {
+			return nil
+		}
 	}
 	return ns
 }

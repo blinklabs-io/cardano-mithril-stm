@@ -4,6 +4,7 @@
 package mithril
 
 import (
+	"fmt"
 	"math"
 	"math/big"
 	"slices"
@@ -19,28 +20,38 @@ func lotteryArgument(logPhi *big.Rat, stake, total uint64) *big.Rat {
 	return ratio.Neg(ratio.Mul(ratio, logPhi))
 }
 
-// wins follows the num-integer backend of mithril-stm 0.13.0. The digest
+// checkDraw follows the num-integer backend of mithril-stm 0.13.0. The digest
 // is little endian. Compare 2^512/(2^512 - ev) against exp(x).
-func wins(digest []byte, x *big.Rat) bool {
+func (ver Verifier) checkDraw(digest []byte, x *big.Rat) error {
 	slices.Reverse(digest)
-	max := new(big.Int).Lsh(big.NewInt(1), 512)
-	q := new(big.Rat).SetFrac(max, new(big.Int).Sub(max, new(big.Int).SetBytes(digest)))
+	evMax := new(big.Int).Lsh(big.NewInt(1), 512)
+	q := new(big.Rat).SetFrac(evMax, new(big.Int).Sub(evMax, new(big.Int).SetBytes(digest)))
 	term := new(big.Rat).Set(x)
 	sum := big.NewRat(1, 1)
 	for n := int64(1); n <= 1000; n++ {
+		if ver.Charge != nil {
+			width := 1
+			for _, v := range []*big.Rat{q, x, term, sum} {
+				width = max(width, v.Num().BitLen(), v.Denom().BitLen())
+			}
+			words := uint64((width + 63) / 64)
+			if err := ver.charge(TaylorWordSquares, words*words); err != nil {
+				return err
+			}
+		}
 		sum.Add(sum, term)
 		term.Mul(term, x)
 		term.Quo(term, big.NewRat(n+1, 1))
 		// Mithril decides the draw once q lies outside the partial sum's margin of three times the next term.
 		bound := new(big.Rat).Mul(term, big.NewRat(3, 1))
 		if q.Cmp(new(big.Rat).Add(sum, bound)) > 0 {
-			return false
+			return fmt.Errorf("%w: lottery", ErrInvalidProof)
 		}
 		if q.Cmp(new(big.Rat).Sub(sum, bound)) < 0 {
-			return true
+			return nil
 		}
 	}
-	return false
+	return fmt.Errorf("%w: lottery", ErrInvalidProof)
 }
 
 // Logarithm routines adapted from the Apache-2.0 Cardano IBC light client.

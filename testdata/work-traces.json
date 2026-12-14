@@ -1,0 +1,18 @@
+{
+  "different-message/cbor=false": "801b91e8b5c635c94556a9942c405b055e3d1bbe5cfac5739eb5a519bc95bf30",
+  "different-message/cbor=true": "071e1f80d25bb0a4a4a80f7e00bff5e9f5479d793f832f543d2962a252fe2ed5",
+  "different-signature/cbor=false": "f235dfb764bcf77fdd264897c66a80f05c7340359800a69654efa7f28c78d289",
+  "different-signature/cbor=true": "1853bdb27ccac082d0a462dead9e12bacdb8e0a3b50b644e80a319776e266c09",
+  "ibc-two-signers/cbor=false": "94b62cadbbce7a85a54b6a96702f8eafc9d6cb0d57740279c9c154c7cc8fbeff",
+  "ibc-two-signers/cbor=true": "af8fad2386cd25b01f40724fa170a71528607d9381a1fc5f0442a064cd6b18af",
+  "losing-draw/cbor=false": "9cda6b644ff8c73867564ea69801b8be21c70c40717cb78a93b27698d6879a69",
+  "losing-draw/cbor=true": "8ee8d0d2b493ddcbe1c334ea64036d8b41801418a2104fd42b197c5d9a37d06a",
+  "repeated-index/cbor=false": "160dd185cef29c1c7db9b427953e18f1e517b63188dafde41482cde665b965fa",
+  "repeated-index/cbor=true": "64497139b2e7de1fd7766bfe7c017fe09292428757c5b1ea4dd286f6310fcfbc",
+  "single-signer/cbor=false": "096687bc98c9e82838b6413d24258c527844194cdf40faf3a5d3c888d9fceada",
+  "single-signer/cbor=true": "1cfaaf203abf093e7c1fb228122b30daa9b44fc4260dc88ed1fe03a1c79329aa",
+  "uneven-tree/cbor=false": "f18daf1ab75c4f828675d8f9b9434da607b75f30d5b7b68b18f94caf1aecd84e",
+  "uneven-tree/cbor=true": "41a385d885b64e3a4869d5623a65245e83ccb7690b14e8c4fe6909a46f714a83",
+  "wrong-membership/cbor=false": "35b32ee5a61067b70b705530e945b2142c9d2f6a71e3e2ff40c7fe68611ef9ba",
+  "wrong-membership/cbor=true": "f3bcc5dc7dec41dd55bb4cafb63040bdde8fad0ecb418b5cb4cf1fc996c740cc"
+}
