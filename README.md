@@ -1,6 +1,8 @@
-<div align="center">
+<h1 align="center">
   <img src="./.github/assets/cardano-mithril-stm-logo.svg" alt="cardano-mithril-stm" width="640">
-  <br>
+</h1>
+
+<div align="center">
   <a href="./LICENSE"><img src="https://img.shields.io/github/license/blinklabs-io/cardano-mithril-stm" alt="Apache 2.0 license"></a>
 </div>
 
