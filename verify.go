@@ -62,11 +62,11 @@ func (ver Verifier) Verify(message []byte, key *AggregateVerificationKey, params
 	if err := ver.membership(key, proof); err != nil {
 		return err
 	}
-	if err := ver.charge(MessageBytes, uint64(len(message)+32)); err != nil {
+	if err := ver.charge(MessageBytes, uint64(len(message)+merkleHashSize)); err != nil {
 		return err
 	}
 	// Signers append the registry's Merkle root to bind the message to that stake distribution.
-	signed := make([]byte, 0, len(message)+32)
+	signed := make([]byte, 0, len(message)+merkleHashSize)
 	signed = append(signed, message...)
 	signed = append(signed, key.root[:]...)
 	if err := ver.charge(AggregateSigner, uint64(len(proof.entries))); err != nil {
@@ -110,14 +110,16 @@ func (ver Verifier) Verify(message []byte, key *AggregateVerificationKey, params
 			if alwaysWins {
 				continue
 			}
-			if err := ver.charge(MessageBytes, uint64(3+len(signed)+8+48)); err != nil {
+			const prefix = "map"
+			drawSize := len(prefix) + len(signed) + lotteryIndexSize + len(sigBytes)
+			if err := ver.charge(MessageBytes, uint64(drawSize)); err != nil {
 				return err
 			}
 			h, err := blake2b.New512(nil)
 			if err != nil {
 				return fmt.Errorf("%w: lottery hash: %v", ErrInvalidProof, err)
 			}
-			h.Write([]byte("map"))
+			h.Write([]byte(prefix))
 			h.Write(signed)
 			h.Write(binary.LittleEndian.AppendUint64(nil, i))
 			h.Write(sigBytes[:])
@@ -159,7 +161,7 @@ func coefficients(entries []entry) ([][16]byte, error) {
 
 type branchNode struct {
 	index uint64
-	hash  [32]byte
+	hash  [merkleHashSize]byte
 }
 
 func (ver Verifier) membership(key *AggregateVerificationKey, proof *ConcatenationProof) error {
@@ -174,10 +176,10 @@ func (ver Verifier) membership(key *AggregateVerificationKey, proof *Concatenati
 			return err
 		}
 		// Each leaf commits to the signer's compressed G2 key and big-endian stake.
-		var leaf [104]byte
+		var leaf [verificationKeySize + stakeSize]byte
 		pk := e.key.Bytes()
 		copy(leaf[:], pk[:])
-		binary.BigEndian.PutUint64(leaf[96:], e.stake)
+		binary.BigEndian.PutUint64(leaf[verificationKeySize:], e.stake)
 		nodes[i] = branchNode{first + e.index, blake2b.Sum256(leaf[:])}
 	}
 	total := first + key.leaves
@@ -186,7 +188,7 @@ func (ver Verifier) membership(key *AggregateVerificationKey, proof *Concatenati
 		parents := nodes[:0]
 		for i := 0; i < len(nodes); i++ {
 			n := nodes[i]
-			var left, right [32]byte
+			var left, right [merkleHashSize]byte
 			if n.index%2 == 0 {
 				if len(siblings) == 0 {
 					return fmt.Errorf("%w: membership", ErrInvalidProof)
@@ -216,9 +218,9 @@ func (ver Verifier) membership(key *AggregateVerificationKey, proof *Concatenati
 			if err := ver.charge(MembershipHash, 1); err != nil {
 				return err
 			}
-			var pair [64]byte
-			copy(pair[:32], left[:])
-			copy(pair[32:], right[:])
+			var pair [2 * merkleHashSize]byte
+			copy(pair[:merkleHashSize], left[:])
+			copy(pair[merkleHashSize:], right[:])
 			parents = append(parents, branchNode{(n.index - 1) / 2, blake2b.Sum256(pair[:])})
 		}
 		nodes = parents

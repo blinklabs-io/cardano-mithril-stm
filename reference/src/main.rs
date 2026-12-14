@@ -1,4 +1,6 @@
-//! Generate public test data with the published Rust implementation.
+//! Generate test vectors and Go wire definitions with the published Rust implementation.
+mod wire;
+
 use blake2::{digest::consts::U16, Blake2b, Digest};
 use mithril_stm::{
     AggregateSignature, AggregateSignatureType, AncillaryGenesisData, AncillaryProofInput, Clerk,
@@ -158,7 +160,9 @@ fn committee(name: &str, seed: u8, stakes: &[u64], params: Parameters) -> Vec<Va
 }
 
 fn main() {
-    let dst = env::args_os().nth(1).expect("provide output path");
+    let mut args = env::args_os().skip(1);
+    let dst = args.next().expect("provide vector output path");
+    let go = args.next();
     let mut cases = committee(
         "ibc-two-signers",
         4,
@@ -189,6 +193,18 @@ fn main() {
             phi_f: 0.25,
         },
     ));
+    if let Some(path) = go {
+        let source = wire::generate(&cases[0]);
+        for case in &cases[1..] {
+            assert_eq!(
+                wire::generate(case),
+                source,
+                "inconsistent wire format for {}",
+                case["name"]
+            );
+        }
+        fs::write(path, source).unwrap();
+    }
     let mut bytes = serde_json::to_vec_pretty(&cases).unwrap();
     bytes.push(b'\n');
     fs::write(dst, bytes).unwrap();

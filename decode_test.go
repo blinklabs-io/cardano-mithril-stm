@@ -82,6 +82,41 @@ func TestWireCompatibility(t *testing.T) {
 	}
 }
 
+func TestProofWireFields(t *testing.T) {
+	v := vectors(t)[0]
+	var proof map[string]json.RawMessage
+	if err := json.Unmarshal(v.Proof, &proof); err != nil {
+		t.Fatal(err)
+	}
+	proof["extra"] = json.RawMessage("null")
+	data, err := json.Marshal(proof)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := DecodeConcatenationProof(data); !errors.Is(err, ErrEncoding) {
+		t.Fatalf("extra JSON field returned %v", err)
+	}
+
+	raw := unhex(t, v.ProofV1)
+	var envelope map[string]any
+	if err := cbor.Unmarshal(raw[1:], &envelope); err != nil {
+		t.Fatal(err)
+	}
+	for name, fields := range map[string]map[string]any{
+		"extra field":      {"signature_type": envelope["signature_type"], "proof_bytes": envelope["proof_bytes"], "extra": nil},
+		"missing type":     {"proof_bytes": envelope["proof_bytes"]},
+		"unsupported type": {"signature_type": uint64(1), "proof_bytes": envelope["proof_bytes"]},
+	} {
+		encoded, err := cbor.Marshal(fields)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := DecodeConcatenationProof(append([]byte{raw[0]}, encoded...)); !errors.Is(err, ErrEncoding) {
+			t.Errorf("CBOR %s returned %v", name, err)
+		}
+	}
+}
+
 func TestAggregateKeyLeafCountBoundary(t *testing.T) {
 	for _, leaves := range []uint64{1<<63 - 1, 1 << 63, 1<<63 + 1} {
 		key := map[string]any{

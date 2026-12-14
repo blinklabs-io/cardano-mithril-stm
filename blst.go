@@ -30,8 +30,13 @@ func (p *keyPoint) decode(b []byte) error {
 	return nil
 }
 
-func (p *signaturePoint) Bytes() [48]byte { return [48]byte(p.affine.Compress()) }
-func (p *keyPoint) Bytes() [96]byte       { return [96]byte(p.affine.Compress()) }
+func (p *signaturePoint) Bytes() [signatureSize]byte {
+	return [signatureSize]byte(p.affine.Compress())
+}
+
+func (p *keyPoint) Bytes() [verificationKeySize]byte {
+	return [verificationKeySize]byte(p.affine.Compress())
+}
 
 func aggregate(entries []entry, weights [][16]byte) (signaturePoint, keyPoint, error) {
 	// Mithril uses the original key and signature directly when a single signer supplies the proof.

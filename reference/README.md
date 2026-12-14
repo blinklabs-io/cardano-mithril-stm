@@ -1,10 +1,10 @@
-# Mithril reference vectors
+# Mithril reference vectors and Go wire definitions
 
-Run this from `reference/` on Apple Silicon. The target pins the width of Rust's signer index and the platform used by its floating-point logarithm.
+Run `make generate` from the repository root on Apple Silicon to regenerate `testdata/compatibility.json` and `wire_generated.go`. The target pins the width of Rust's signer index and the platform used by its floating-point logarithm. Go builds use the checked-in files and do not need Rust.
 
-```sh
-cargo run --locked --release --target aarch64-apple-darwin -- ../testdata/compatibility.json
-```
+When upgrading `mithril-stm`, update the pin in `reference/Cargo.toml` and refresh `reference/Cargo.lock`. Run `make generate` and review both diffs. CI repeats the command and checks that both files are up to date.
+
+The generator reads the proof type and sizes from Rust and inspects the JSON and versioned CBOR emitted by the crate. Each case must produce the same Go constants and field readers. If an object gains or loses a field, generation stops so we can decide how to handle it in `decode.go`. The Go decoder still checks values and enforces limits.
 
 The published `mithril-stm` 0.13.0 crate signs and verifies each case with its num-integer lottery backend. Each record contains the exact message bytes, parameters, a serde JSON key and proof, and the hex representation of the same objects' versioned CBOR bytes.
 
