@@ -11,8 +11,10 @@ import (
 	blst "github.com/supranational/blst/bindings/go"
 )
 
-type signaturePoint struct{ affine blst.P1Affine }
-type keyPoint struct{ affine blst.P2Affine }
+type (
+	signaturePoint struct{ affine blst.P1Affine }
+	keyPoint       struct{ affine blst.P2Affine }
+)
 
 func (p *signaturePoint) decode(b []byte) error {
 	if p.affine.Uncompress(b) == nil || !p.affine.SigValidate(true) {
