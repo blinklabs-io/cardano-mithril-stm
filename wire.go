@@ -105,7 +105,7 @@ func (ver Verifier) decodeDocument(data []byte) (any, bool, error) {
 	if err := ver.charge(InputBytes, uint64(len(data))); err != nil {
 		return nil, false, err
 	}
-	if data[0] == 1 {
+	if data[0] == cborVersion {
 		v, err := readCBOR(data)
 		return v, true, err
 	}
@@ -122,8 +122,8 @@ func (ver Verifier) decodeDocument(data []byte) (any, bool, error) {
 }
 
 func readCBOR(data []byte) (any, error) {
-	if len(data) < 2 || len(data) > MaxEncodedBytes || data[0] != 1 {
-		return nil, fmt.Errorf("%w: expected CBOR version 1", ErrEncoding)
+	if len(data) < 2 || len(data) > MaxEncodedBytes || data[0] != cborVersion {
+		return nil, fmt.Errorf("%w: expected CBOR version %d", ErrEncoding, cborVersion)
 	}
 	var v any
 	if err := cborMode.Unmarshal(data[1:], &v); err != nil {

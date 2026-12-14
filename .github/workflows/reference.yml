@@ -1,4 +1,4 @@
-name: Rust compatibility vectors
+name: Rust compatibility vectors and Go wire definitions
 on: [push, pull_request]
 permissions:
   contents: read
@@ -7,9 +7,11 @@ jobs:
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: false
       - name: Regenerate on the pinned target
-        working-directory: reference
         run: |
-          rustup show active-toolchain
-          cargo run --locked --release --target aarch64-apple-darwin -- ../testdata/compatibility.json
-          git diff --exit-code -- ../testdata/compatibility.json
+          make generate
+          git diff --exit-code -- testdata/compatibility.json wire_generated.go
