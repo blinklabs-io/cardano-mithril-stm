@@ -85,10 +85,30 @@ func (r *reader) readRegistration(v any) wireRegistration {
 }
 
 type wireSignature struct {
-	indexes, sigma, signerIndex any
+	indexes, sigma, signerIndex, snarkSignature any
 }
 
 func (r *reader) readSignature(v any) wireSignature {
-	m := r.object(v, "indexes", "sigma", "signer_index")
-	return wireSignature{m["indexes"], m["sigma"], m["signer_index"]}
+	m := r.objectWithOptional(v, "snark_signature", "indexes", "sigma", "signer_index")
+	return wireSignature{m["indexes"], m["sigma"], m["signer_index"], m["snark_signature"]}
+}
+
+const schnorrComponentSize = 32
+
+type wireSnarkSignature struct {
+	indices, schnorrSignature, snarkSignerIndex any
+}
+
+func (r *reader) readSnarkSignature(v any) wireSnarkSignature {
+	m := r.object(v, "indices", "schnorr_signature", "snark_signer_index")
+	return wireSnarkSignature{m["indices"], m["schnorr_signature"], m["snark_signer_index"]}
+}
+
+type wireSchnorrSignature struct {
+	challenge, commitmentPoint, response any
+}
+
+func (r *reader) readSchnorrSignature(v any) wireSchnorrSignature {
+	m := r.object(v, "challenge", "commitment_point", "response")
+	return wireSchnorrSignature{m["challenge"], m["commitment_point"], m["response"]}
 }

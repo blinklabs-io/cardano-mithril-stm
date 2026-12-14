@@ -118,6 +118,9 @@ func (ver Verifier) DecodeConcatenationProof(data []byte) (*ConcatenationProof, 
 			key, stake = party[0], party[1]
 		}
 		s := r.readSignature(signature)
+		if s.snarkSignature != nil {
+			r.checkSnarkMetadata(s.snarkSignature)
+		}
 		e := entry{stake: r.number(stake), index: r.number(s.signerIndex), wins: r.indices(s.indexes, remaining)}
 		remaining -= len(e.wins)
 		sigBytes := r.bytes(s.sigma, signatureSize, signatureSize)
@@ -146,4 +149,21 @@ func (ver Verifier) DecodeConcatenationProof(data []byte) (*ConcatenationProof, 
 		return nil, r.err
 	}
 	return &p, nil
+}
+
+// Concatenation retains the signer's optional SNARK signature. Check its
+// encoding and discard it. Only BLS signatures and draws enter verification.
+func (r *reader) checkSnarkMetadata(v any) {
+	meta := r.readSnarkSignature(v)
+	r.number(meta.snarkSignerIndex)
+	for _, index := range r.list(meta.indices, 0, maxIndices) {
+		r.number(index)
+		if r.err != nil {
+			return
+		}
+	}
+	sig := r.readSchnorrSignature(meta.schnorrSignature)
+	r.bytes(sig.commitmentPoint, schnorrComponentSize, schnorrComponentSize)
+	r.bytes(sig.response, schnorrComponentSize, schnorrComponentSize)
+	r.bytes(sig.challenge, schnorrComponentSize, schnorrComponentSize)
 }

@@ -82,6 +82,104 @@ func TestWireCompatibility(t *testing.T) {
 	}
 }
 
+func TestOptionalSnarkSignature(t *testing.T) {
+	var plain, extended vector
+	for _, v := range vectors(t) {
+		switch v.Name {
+		case "single-signer":
+			plain = v
+		case "single-signer-with-snark":
+			extended = v
+		}
+	}
+	want, err := DecodeConcatenationProof(plain.Proof)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for format, data := range map[string][]byte{"JSON": extended.Proof, "CBOR": unhex(t, extended.ProofV1)} {
+		t.Run(format, func(t *testing.T) {
+			signer, encode := mutableFirstSignature(t, data)
+			// Check the rebuilt proof before using it for rejection tests.
+			for _, raw := range [][]byte{data, encode()} {
+				got, err := DecodeConcatenationProof(raw)
+				if err != nil || !reflect.DeepEqual(got, want) {
+					t.Fatalf("SNARK metadata changed the decoded concatenation proof: %v", err)
+				}
+			}
+			checkMalformedMetadata(t, signer, encode)
+		})
+	}
+}
+
+// Return the first signature and a function that re-encodes the proof after edits.
+func mutableFirstSignature(t *testing.T, data []byte) (map[string]any, func() []byte) {
+	t.Helper()
+	doc, binary, err := (Verifier{}).decodeDocument(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	proof := doc.(map[string]any)
+	if !binary {
+		signer := proof["signatures"].([]any)[0].([]any)[0].(map[string]any)
+		return signer, func() []byte {
+			b, err := json.Marshal(proof)
+			if err != nil {
+				t.Fatal(err)
+			}
+			return b
+		}
+	}
+	versioned := func(v any) []byte {
+		b, err := cbor.Marshal(v)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return append([]byte{cborVersion}, b...)
+	}
+	r := reader{}
+	inner := r.nested(proof["proof_bytes"]).(map[string]any)
+	entries := inner["signature_bytes"].([]any)
+	entry := r.nested(entries[0]).(map[string]any)
+	signer := r.nested(entry["signature_bytes"]).(map[string]any)
+	return signer, func() []byte {
+		entry["signature_bytes"] = versioned(signer)
+		entries[0] = versioned(entry)
+		proof["proof_bytes"] = versioned(inner)
+		return versioned(proof)
+	}
+}
+
+func checkMalformedMetadata(t *testing.T, signer map[string]any, encode func() []byte) {
+	t.Helper()
+	meta := signer["snark_signature"].(map[string]any)
+	schnorr := meta["schnorr_signature"].(map[string]any)
+	check := func(fields map[string]any, name string, value any) {
+		t.Helper()
+		prev, present := fields[name]
+		fields[name] = value
+		if _, err := DecodeConcatenationProof(encode()); !errors.Is(err, ErrEncoding) {
+			t.Errorf("invalid %s returned %v", name, err)
+		}
+		if present {
+			fields[name] = prev
+		} else {
+			delete(fields, name)
+		}
+	}
+	check(signer, "extra", 1)
+	check(signer, "snark_signature", nil)
+	check(meta, "extra", 1)
+	check(meta, "snark_signer_index", nil)
+	check(meta, "indices", []any{nil})
+	check(meta, "schnorr_signature", map[string]any{})
+	check(schnorr, "extra", 1)
+	check(schnorr, "commitment_point", make([]int, schnorrComponentSize-1))
+	check(schnorr, "response", make([]int, schnorrComponentSize+1))
+	check(schnorr, "challenge", [schnorrComponentSize]int{256})
+	delete(signer, "snark_signature")
+	check(signer, "unknown_signature", meta)
+}
+
 func TestProofWireFields(t *testing.T) {
 	v := vectors(t)[0]
 	var proof map[string]json.RawMessage

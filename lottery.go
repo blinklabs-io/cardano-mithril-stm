@@ -20,7 +20,7 @@ func lotteryArgument(logPhi *big.Rat, stake, total uint64) *big.Rat {
 	return ratio.Neg(ratio.Mul(ratio, logPhi))
 }
 
-// checkDraw follows the num-integer backend of mithril-stm 0.13.0. The digest
+// checkDraw follows the num-integer backend of mithril-stm. The digest
 // is little endian. Compare 2^512/(2^512 - ev) against exp(x).
 func (ver Verifier) checkDraw(digest []byte, x *big.Rat) error {
 	slices.Reverse(digest)

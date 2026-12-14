@@ -162,6 +162,18 @@ func (r *reader) object(v any, keys ...string) map[string]any {
 	return m
 }
 
+func (r *reader) objectWithOptional(v any, optional string, required ...string) map[string]any {
+	m, _ := v.(map[string]any)
+	if value, present := m[optional]; present {
+		if value == nil {
+			r.fail("unexpected null " + optional)
+			return nil
+		}
+		required = append(required, optional)
+	}
+	return r.object(v, required...)
+}
+
 func (r *reader) number(v any) uint64 {
 	if r.err != nil {
 		return 0
